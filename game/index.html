@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<script>if(location.protocol==='http:'&&location.hostname==='chemgio.tanninh.id.vn')location.replace('https://'+location.host+location.pathname+location.search+location.hash)</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Chém Gió – chém trái cây bằng tay qua camera</title>
+<meta name="description" content="Game chém trái cây bằng tay thật: bật camera, giơ ngón trỏ lên và chém!">
+<meta property="og:title" content="Chém Gió – chém trái cây bằng tay">
+<meta property="og:description" content="Bật camera, giơ ngón trỏ, chém trái cây giữa không trung. Né bom!">
+<meta property="og:image" content="img/og.jpg">
+<meta name="theme-color" content="#1a0f2e">
+<link rel="icon" href="img/icon.png">
+<link rel="preload" href="vendor/fonts/Baloo2-800-vietnamese.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
+<link rel="stylesheet" href="style.css?v=__V__">
+</head>
+<body>
+<canvas id="cv"></canvas>
+<video id="cam" playsinline muted autoplay></video>
+
+<div id="hud" class="hide">
+  <div class="score"><img src="img/fruit/watermelon-half.png" alt=""><span id="score">0</span></div>
+  <div class="best">Kỷ lục: <span id="bestHud">0</span></div>
+  <div id="lives"><i></i><i></i><i></i></div>
+  <div id="handTip" class="hide">Không thấy tay – giơ ngón trỏ vào khung hình</div>
+</div>
+
+<div id="title" class="panel">
+  <h1 class="logo"><span>Chém</span><span>Gió</span></h1>
+  <p class="sub">Chém trái cây bằng <b>tay thật</b> qua camera</p>
+  <div class="howto">
+    <div><i><svg viewBox="0 0 24 24"><path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V11m0-.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L3.6 14.6a1.5 1.5 0 0 1 2.4-1.8L9 15"/></svg></i><span>Giơ <b>ngón trỏ</b> – ngón trỏ chính là lưỡi dao</span></div>
+    <div><i><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></i><span>Vung <b>nhanh</b> qua trái cây để chém</span></div>
+    <div><i><svg viewBox="0 0 24 24"><circle cx="10" cy="14" r="7"/><path d="m14.5 9.5 2-2M16 5l1.5-1.5M19 6h2M18 3V1.5"/></svg></i><span>Né bom · để rơi lọt 1 quả là mất 1 mạng</span></div>
+  </div>
+  <button id="btnCam" class="btn big"><svg viewBox="0 0 24 24"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><circle cx="12" cy="13" r="4"/></svg>Chơi bằng camera</button>
+  <button id="btnMouse" class="btn ghost"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/></svg>Chơi bằng chuột / cảm ứng</button>
+  <p class="best">Kỷ lục: <span id="bestTitle">0</span></p>
+  <p class="note">Hình camera chỉ xử lý trên máy bạn, không gửi đi đâu.</p>
+</div>
+
+<div id="loading" class="panel hide"><div class="spin"></div><p id="loadTxt">Đang bật camera…</p></div>
+
+<div id="over" class="panel hide">
+  <h2>Hết mạng!</h2>
+  <div class="final"><span id="finalScore">0</span><small>điểm</small></div>
+  <p id="newBest" class="hide">Kỷ lục mới!</p>
+  <p class="best">Kỷ lục: <span id="bestOver">0</span></p>
+  <p id="overHint" class="hint">Chém quả dưa để chơi lại</p>
+  <button id="btnAgain" class="btn">Chơi lại</button>
+  <button id="btnMenu" class="btn ghost">Về màn hình chính</button>
+</div>
+
+<div id="center" class="hide"></div>
+
+<script type="module" src="game.js?v=__V__"></script>
+</body>
+</html>
