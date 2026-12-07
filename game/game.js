@@ -1,6 +1,6 @@
 // Chém Trái Cây – game chém trái cây bằng tay qua camera.
-import * as SFX from './audio.js';
-import { HandTracker } from './hand.js';
+import * as SFX from './audio.js?v=__V__';
+import { HandTracker } from './hand.js?v=__V__';
 
 const Q = new URLSearchParams(location.search);
 const MANUAL = Q.has('manual');

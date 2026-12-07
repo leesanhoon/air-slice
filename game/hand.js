@@ -35,7 +35,7 @@ export class HandTracker {
 
   loadWorker(delegate) {
     return new Promise((res, rej) => {
-      const w = new Worker(new URL('./hand-worker.js', import.meta.url));
+      const w = new Worker(new URL('./hand-worker.js?v=__V__', import.meta.url));
       this.worker = w;
       const to = setTimeout(() => rej(new Error('worker timeout')), 45000);
       w.onerror = e => { clearTimeout(to); rej(e); };
