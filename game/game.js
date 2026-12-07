@@ -1,4 +1,4 @@
-// Chém Gió – game chém trái cây bằng tay qua camera.
+// Chém Trái Cây – game chém trái cây bằng tay qua camera.
 import * as SFX from './audio.js';
 import { HandTracker } from './hand.js';
 
@@ -105,8 +105,17 @@ function segCircle(ax, ay, bx, by, px, py, r) {
   const qx = ax + dx * t - px, qy = ay + dy * t - py;
   return qx * qx + qy * qy <= r * r;
 }
+// Camera trễ ~0.1-0.3s so với tay thật: khi tay tới thì quả đã bay tiếp.
+// Vì vậy ở chế độ camera, nhát chém trúng cả vị trí quả trong ~0.35s vừa qua, và vùng trúng rộng hơn.
+function hitFruit(f, ax, ay, bx, by, cam) {
+  const rr = f.r * (cam ? 1.35 : 1.05);
+  if (segCircle(ax, ay, bx, by, f.x, f.y, rr)) return true;
+  if (cam && f.hist) for (const h of f.hist) if (segCircle(ax, ay, bx, by, h.x, h.y, rr)) return true;
+  return false;
+}
 function sliceSeg(id, ax, ay, bx, by, speed) {
-  if (speed < MIN * (S.mode === 'camera' ? 0.55 : 0.4)) return; // vung chậm thì không chém
+  const CAM = S.mode === 'camera';
+  if (speed < MIN * (CAM ? 0.35 : 0.4)) return; // vung chậm thì không chém
   const ang = Math.atan2(by - ay, bx - ax);
   if (S.starter && S.starter.alive && segCircle(ax, ay, bx, by, S.starter.x, S.starter.y, S.starter.r * 1.05)) {
     cut(S.starter, ang); S.starter.alive = false; const st = S.starter; S.starter = null;
@@ -114,7 +123,7 @@ function sliceSeg(id, ax, ay, bx, by, speed) {
   }
   if (S.scene !== 'play') return;
   for (const f of S.fruits) {
-    if (!f.alive || !segCircle(ax, ay, bx, by, f.x, f.y, f.r * 1.05)) continue;
+    if (!f.alive || !hitFruit(f, ax, ay, bx, by, CAM)) continue;
     f.alive = false;
     if (f.def.bomb) { explode(f); continue; }
     cut(f, ang);
@@ -173,7 +182,7 @@ function bladeMove(id, x, y, t, jump = false) {
     const dt = Math.max(1 / 120, t - b.last.t);
     const dx = x - b.last.x, dy = y - b.last.y, d = Math.hypot(dx, dy), speed = d / dt;
     b.speed = speed;
-    if (speed > MIN * 0.55 && d > 6 && (!b.lastWhoosh || t - b.lastWhoosh > 0.25)) { SFX.whoosh(speed / (MIN * 3)); b.lastWhoosh = t; }
+    if (speed > MIN * 0.45 && d > 6 && (!b.lastWhoosh || t - b.lastWhoosh > 0.25)) { SFX.whoosh(speed / (MIN * 3)); b.lastWhoosh = t; }
     sliceSeg(id, b.last.x, b.last.y, x, y, speed);
   } else b.pts.length = 0;
   b.pts.push({ x, y, t });
@@ -199,7 +208,7 @@ async function startCamera() {
   show('loading'); $('loadTxt').textContent = 'Đang bật camera…';
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('nocam');
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60 } } });
     video.srcObject = stream; await video.play();
     $('loadTxt').textContent = 'Đang tải bộ nhận dạng bàn tay…';
     tracker = new HandTracker(video);
@@ -224,11 +233,12 @@ function trackHands(nowMs) {
   if (!camOK || !tracker) return;
   const hands = tracker.detect(nowMs);
   if (!hands) return;
+  dbgN++;
   const seen = new Set();
   for (const h of hands) {
     const p = camToScreen(h.x, h.y), id = 'h' + h.id;
     const s = smooth[id];
-    const jump = !s || S.t - s.t > 0.5;
+    const jump = !s || S.t - s.t > 0.9;
     const k = 0.75; // làm mượt nhẹ, ít trễ
     const x = jump ? p.x : s.x + (p.x - s.x) * k, y = jump ? p.y : s.y + (p.y - s.y) * k;
     smooth[id] = { x, y, t: S.t };
@@ -236,7 +246,7 @@ function trackHands(nowMs) {
     seen.add(id);
   }
   if (hands.length) S.handSeenT = S.t;
-  for (const id in smooth) if (!seen.has(id) && S.t - smooth[id].t > 0.5) { bladeEnd(id); delete smooth[id]; }
+  for (const id in smooth) if (!seen.has(id) && S.t - smooth[id].t > 0.9) { bladeEnd(id); delete smooth[id]; }
 }
 
 // ---------- cảnh ----------
@@ -299,6 +309,7 @@ function step(dt) {
   const g = G();
   for (const f of S.fruits) {
     f.vy += g * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
+    if (S.mode === 'camera') { (f.hist || (f.hist = [])).push({ t: S.t, x: f.x, y: f.y }); while (f.hist.length && S.t - f.hist[0].t > 0.35) f.hist.shift(); }
     if (f.alive && f.vy > 0 && f.y > H + f.r) {
       f.alive = false;
       if (!f.def.bomb && S.scene === 'play') { popText('✕', Math.max(30, Math.min(W - 30, f.x)), H - 40, '#ff4a4a', 1.6); SFX.play('miss', 0.6); loseLife(f.x, H); }
@@ -469,12 +480,25 @@ function draw() {
   if (S.flash > 0) { cx.globalAlpha = Math.min(0.8, S.flash); cx.fillStyle = S.flashCol; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; }
 }
 
+// ---------- chẩn đoán (?debug=1) ----------
+const DEBUG = Q.has('debug');
+let dbgN = 0, dbgT = 0, dbgRate = 0, dbgFps = 0, dbgF = 0;
+function drawDebug() {
+  if (!DEBUG) return;
+  dbgF++; if (S.t - dbgT >= 1) { dbgRate = dbgN; dbgFps = dbgF; dbgN = 0; dbgF = 0; dbgT = S.t; }
+  const tr = tracker || {}, lines = [
+    `khung hình: ${dbgFps}/s  nhận tay: ${dbgRate}/s`, `chế độ: ${tr.mode || '-'} ${tr.delegate || ''}  ${(tr.ms || 0) | 0} ms`,
+    `camera: ${video.videoWidth}x${video.videoHeight}  tay: ${Object.keys(smooth).length}  cảnh: ${S.scene}`];
+  cx.save(); cx.fillStyle = 'rgba(0,0,0,.6)'; cx.fillRect(8, H - 84, 360, 76);
+  cx.fillStyle = '#9ff'; cx.font = '600 15px monospace'; lines.forEach((l, i) => cx.fillText(l, 16, H - 62 + i * 22)); cx.restore();
+}
+
 // ---------- vòng lặp ----------
 let last = 0;
 function frame(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000 || 0); last = ms;
   trackHands(ms);
-  step(dt); draw();
+  step(dt); draw(); drawDebug();
   requestAnimationFrame(frame);
 }
 document.addEventListener('visibilitychange', () => { last = performance.now(); });

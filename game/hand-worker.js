@@ -12,7 +12,7 @@ async function make(base, delegate) {
   return HandLandmarker.createFromOptions(fileset, {
     baseOptions: { modelAssetPath: base + 'models/hand_landmarker.task', delegate },
     runningMode: 'VIDEO', numHands: 2,
-    minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.4,
+    minHandDetectionConfidence: 0.35, minHandPresenceConfidence: 0.35, minTrackingConfidence: 0.3,
   });
 }
 

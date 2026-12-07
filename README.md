@@ -1,8 +1,8 @@
-# Chém Gió – chém trái cây bằng tay qua camera
+# Chém Trái Cây – chém trái cây bằng tay qua camera
 
 Game trình duyệt: bật camera, giơ ngón trỏ, vung tay để chém trái cây. Né bom. Không có camera thì chơi bằng chuột/cảm ứng.
 
-Chơi: https://chemgio.tanninh.id.vn
+Chơi: https://chemtraicay.tanninh.id.vn
 
 - `game/` – bản chạy (HTML/Canvas, không cần build)
 - Nhận dạng tay: MediaPipe Hand Landmarker (Apache-2.0), chạy trong Web Worker, hình camera không rời khỏi máy

@@ -23,7 +23,7 @@ export class HandTracker {
     const opts = d => ({
       baseOptions: { modelAssetPath: BASE + 'models/hand_landmarker.task', delegate: d },
       runningMode: 'VIDEO', numHands: 2,
-      minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.4,
+      minHandDetectionConfidence: 0.35, minHandPresenceConfidence: 0.35, minTrackingConfidence: 0.3,
     });
     if (delegate === 'CPU') { this.lm = await HandLandmarker.createFromOptions(fileset, opts('CPU')); this.delegate = 'CPU'; }
     else {
