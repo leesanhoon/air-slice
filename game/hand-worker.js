@@ -35,7 +35,7 @@ self.onmessage = async e => {
       const r = lm.detectForVideo(m.bmp, m.ts);
       const hands = (r.landmarks || []).map((l, i) => {
         const h = r.handedness && r.handedness[i] && r.handedness[i][0];
-        return { id: h ? h.categoryName : 'H' + i, x: l[TIP].x, y: l[TIP].y };
+        return { id: h ? h.categoryName : 'H' + i, x: l[TIP].x, y: l[TIP].y, pts: l.map(p => [p.x, p.y]) };
       });
       if (hands.length === 2 && hands[0].id === hands[1].id) { hands[0].id = 'A'; hands[1].id = 'B'; }
       self.postMessage({ type: 'hands', hands, ts: m.ts, ms: performance.now() - t0 });

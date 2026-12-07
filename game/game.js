@@ -47,7 +47,7 @@ function tinted(sp, color) {
 // ---------- trạng thái ----------
 const S = {
   scene: 'title', mode: 'mouse', t: 0, score: 0, lives: 3, best: +(localStorage.getItem('cg_best') || 0),
-  fruits: [], pieces: [], parts: [], stains: [], texts: [], blades: {}, spawnT: 0, playT: 0,
+  hands: [], check: null, fruits: [], pieces: [], parts: [], stains: [], texts: [], blades: {}, spawnT: 0, playT: 0,
   shake: 0, flash: 0, flashCol: '#fff', starter: null, handSeenT: 0, combo: {}, newBest: false,
 };
 window.game = { S, step, slice: (a, b, c, d) => sliceSeg('test', a, b, c, d, 9999) };
@@ -213,8 +213,8 @@ async function startCamera() {
     $('loadTxt').textContent = 'Đang tải bộ nhận dạng bàn tay…';
     tracker = new HandTracker(video);
     await tracker.load(m => { $('loadTxt').textContent = m; });
-    camOK = true; S.mode = 'camera'; window.game.tracker = tracker;
-    readyScene();
+    camOK = true; S.mode = 'camera'; S.camT = S.t; window.game.tracker = tracker;
+    checkScene();
   } catch (e) {
     console.warn(e);
     show('title');
@@ -235,6 +235,7 @@ function trackHands(nowMs) {
   if (!hands) return;
   dbgN++;
   const seen = new Set();
+  S.hands = hands.map(h => h.pts ? h.pts.map(([x, y]) => camToScreen(x, y)) : []);
   for (const h of hands) {
     const p = camToScreen(h.x, h.y), id = 'h' + h.id;
     const s = smooth[id];
@@ -249,6 +250,69 @@ function trackHands(nowMs) {
   for (const id in smooth) if (!seen.has(id) && S.t - smooth[id].t > 0.9) { bladeEnd(id); delete smooth[id]; }
 }
 
+// ---------- kiểm tra ngón tay trước khi chơi ----------
+// Chạm đầu ngón trỏ vào 3 vòng tròn lần lượt (giữ ~0.5s mỗi vòng). Có khung xương bàn tay để thấy máy đang nhận gì.
+const CHECK_HOLD = 0.5;
+function checkScene() {
+  show(null); S.scene = 'check'; S.fruits = []; S.pieces = []; S.starter = null;
+  $('hud').classList.add('hide'); $('checkBar').classList.remove('hide');
+  const r = Math.max(46, MIN * 0.07);
+  S.check = { i: 0, hold: 0, t0: S.t, done: false, targets: [[0.3, 0.38], [0.5, 0.62], [0.7, 0.38]].map(([x, y]) => ({ x: W * x, y: H * y, r, ok: false })) };
+  center('Kiểm tra ngón tay<small>Đưa đầu ngón trỏ vào vòng tròn đang sáng và giữ yên</small>');
+}
+function stepCheck(dt) {
+  const c = S.check; if (!c || c.done) return;
+  const tg = c.targets[c.i];
+  const tips = Object.values(smooth).filter(s => S.t - s.t < 0.4);
+  const inside = tips.some(s => Math.hypot(s.x - tg.x, s.y - tg.y) < tg.r * 1.15);
+  c.hold = inside ? c.hold + dt : Math.max(0, c.hold - dt * 1.5);
+  if (c.hold >= CHECK_HOLD) {
+    tg.ok = true; c.hold = 0; SFX.play('combo', 0.6, 1 + c.i * 0.15);
+    for (let i = 0; i < 16; i++) { const a = Math.random() * 6.3, s = R() * (2 + Math.random() * 3); S.parts.push({ x: tg.x, y: tg.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 3 + Math.random() * 4, col: '#7dffb0', life: 0.6, max: 0.6, g: 0.2 }); }
+    if (++c.i >= c.targets.length) {
+      c.done = true; center('Đã nhận ngón tay! 👍<small>Giờ vung tay thật nhanh qua quả dưa để bắt đầu</small>');
+      setTimeoutGame(() => { if (S.scene === 'check') readyScene(); }, 1.4);
+    }
+  }
+  // trạng thái nhận tay
+  const tr = tracker || {}, el = $('checkMsg');
+  const seenAgo = S.t - S.handSeenT, waited = S.t - c.t0;
+  let msg, cls;
+  if (!tr.results && waited > 4) { msg = 'Máy chưa xử lý được hình camera. Thử tải lại trang, hoặc dùng Chrome.'; cls = 'bad'; }
+  else if (seenAgo < 0.5) { msg = `✔ Đã thấy ${S.hands.length} bàn tay`; cls = 'good'; }
+  else if (waited > 5) { msg = 'Chưa thấy tay – đứng cách camera 0,5–1 m, bật thêm đèn, xoè bàn tay hướng vào camera'; cls = 'bad'; }
+  else { msg = 'Đang tìm bàn tay… giơ tay lên trước camera'; cls = ''; }
+  if (el.textContent !== msg) { el.textContent = msg; el.className = cls; }
+}
+const HAND_LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function drawSkeleton(alpha) {
+  if (!S.hands || S.t - S.handSeenT > 0.5) return;
+  cx.save(); cx.globalAlpha = alpha; cx.lineCap = 'round';
+  for (const pts of S.hands) {
+    if (pts.length < 21) continue;
+    cx.strokeStyle = 'rgba(255,255,255,.85)'; cx.lineWidth = 4;
+    cx.beginPath(); for (const [a, b] of HAND_LINKS) { cx.moveTo(pts[a].x, pts[a].y); cx.lineTo(pts[b].x, pts[b].y); } cx.stroke();
+    for (let i = 0; i < 21; i++) { cx.fillStyle = i === 8 ? '#7dffb0' : '#ffb02e'; cx.beginPath(); cx.arc(pts[i].x, pts[i].y, i === 8 ? 10 : 5, 0, Math.PI * 2); cx.fill(); }
+  }
+  cx.restore();
+}
+function drawCheck() {
+  const c = S.check; if (!c) return;
+  c.targets.forEach((tg, i) => {
+    const active = i === c.i && !c.done;
+    cx.save(); cx.translate(tg.x, tg.y);
+    const pulse = active ? 1 + Math.sin(S.t * 5) * 0.06 : 1;
+    cx.lineWidth = 6;
+    cx.strokeStyle = tg.ok ? '#7dffb0' : active ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.3)';
+    cx.fillStyle = tg.ok ? 'rgba(125,255,176,.25)' : active ? 'rgba(255,176,46,.18)' : 'rgba(0,0,0,.15)';
+    cx.beginPath(); cx.arc(0, 0, tg.r * pulse, 0, Math.PI * 2); cx.fill(); cx.stroke();
+    if (active && c.hold > 0) { cx.strokeStyle = '#7dffb0'; cx.lineWidth = 10; cx.beginPath(); cx.arc(0, 0, tg.r * pulse + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, c.hold / CHECK_HOLD)); cx.stroke(); }
+    cx.fillStyle = '#fff'; cx.font = `800 ${tg.r * 0.8 | 0}px 'Baloo 2',sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.fillText(tg.ok ? '✓' : String(i + 1), 0, 2);
+    cx.restore();
+  });
+}
+
 // ---------- cảnh ----------
 function show(id) { for (const p of ['title', 'loading', 'over']) $(p).classList.toggle('hide', p !== id); }
 function center(html) { const c = $('center'); c.innerHTML = html || ''; c.classList.toggle('hide', !html); }
@@ -257,7 +321,7 @@ function makeStarter(yFrac) {
   S.starter = { def, x: W / 2, y: H * yFrac, r: R() * 1.5, rot: 0, vr: 0.6, alive: true, vx: 0, vy: 0, bob: 0 };
 }
 function readyScene() {
-  show(null); S.scene = 'ready'; S.fruits = []; S.pieces = [];
+  show(null); S.scene = 'ready'; $('checkBar').classList.add('hide'); S.check = null; S.fruits = []; S.pieces = [];
   $('hud').classList.add('hide');
   makeStarter(0.5);
   center(S.mode === 'camera' ? 'Giơ ngón trỏ lên và chém quả dưa!<small>Vung nhanh qua quả dưa để bắt đầu</small>' : 'Giữ chuột (hoặc chạm) rồi vuốt qua quả dưa!');
@@ -293,6 +357,8 @@ function updateHud(pop) {
 }
 $('bestTitle').textContent = S.best;
 $('btnCam').onclick = () => { SFX.unlock(); SFX.play('click'); startCamera(); };
+$('btnSkip').onclick = () => { SFX.play('click'); readyScene(); };
+$('btnToMouse').onclick = () => { SFX.play('click'); S.mode = 'mouse'; readyScene(); };
 $('btnMouse').onclick = () => { SFX.unlock(); SFX.play('click'); S.mode = 'mouse'; readyScene(); };
 $('btnAgain').onclick = () => { SFX.play('click'); S.starter = null; startGame(); };
 $('btnMenu').onclick = () => { SFX.play('click'); S.starter = null; S.scene = 'title'; S.fruits = []; $('hud').classList.add('hide'); $('bestTitle').textContent = S.best; show('title'); };
@@ -301,6 +367,7 @@ addEventListener('keydown', e => { if (e.key === 'm' || e.key === 'M') SFX.toggl
 // ---------- cập nhật ----------
 function step(dt) {
   S.t += dt;
+  if (S.scene === 'check') stepCheck(dt);
   for (let i = timers.length - 1; i >= 0; i--) if (S.t >= timers[i].t) { const f = timers[i].fn; timers.splice(i, 1); f(); }
   if (S.scene === 'play') {
     S.playT += dt; S.spawnT -= dt;
@@ -340,6 +407,7 @@ function step(dt) {
   S.shake = Math.max(0, S.shake - dt); S.flash = Math.max(0, S.flash - dt * 1.6);
   const tip = $('handTip');
   tip.classList.toggle('hide', !(S.mode === 'camera' && (S.scene === 'play' || S.scene === 'ready') && S.t - S.handSeenT > 1.2));
+  if (camOK && tracker && tracker.worker && !tracker.results && !tracker.switching && S.t - (S.camT || 0) > 6) { tracker.switching = true; tracker.fallbackMain().catch(e => console.warn(e)); }
 }
 
 // ---------- vẽ ----------
@@ -454,6 +522,8 @@ function draw() {
     cx.save(); cx.globalAlpha = Math.min(0.75, s.life * 0.5); cx.translate(s.x, s.y); cx.rotate(s.rot);
     cx.drawImage(tinted(s.sp, s.col), -s.s / 2, -s.s / 2, s.s, s.s); cx.restore();
   }
+  if (S.mode === 'camera') drawSkeleton(S.scene === 'check' ? 1 : S.scene === 'ready' ? 0.6 : 0.25);
+  if (S.scene === 'check') drawCheck();
   for (const p of S.pieces) drawPiece(p);
   for (const f of S.fruits) if (f.alive) drawFruit(f);
   if (S.starter) {
