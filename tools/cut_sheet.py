@@ -36,12 +36,26 @@ def remove_bg(img, tol=26):
 
 
 def keep_largest(im):
-    # bỏ vụn nhỏ (tia lửa rời của bom vẫn giữ nếu đủ lớn)
-    return im
+    # bỏ mảng vụn chạm mép ô (vd đáy quả dứa lấn sang ô xoài); giữ mảng lớn + tia lửa/lấp lánh không chạm mép
+    from scipy import ndimage
+    a = np.array(im)
+    m = a[:, :, 3] > 40
+    lab, n = ndimage.label(m)
+    if n <= 1: return im
+    sizes = ndimage.sum(m, lab, range(1, n + 1))
+    big = sizes.max()
+    h, w = m.shape
+    edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    keep = np.zeros(n + 1, bool)
+    for i, s in enumerate(sizes, 1):
+        keep[i] = s == big or (i not in edge and s > big * 0.0005)
+    mask = keep[lab] | (a[:, :, 3] <= 40) & ndimage.binary_dilation(keep[lab], iterations=3)
+    a[:, :, 3] = np.where(mask, a[:, :, 3], 0)
+    return Image.fromarray(a)
 
 
 def save(cell, name, size=256):
-    im = remove_bg(cell)
+    im = keep_largest(remove_bg(cell))
     bb = im.getbbox()
     im = im.crop(bb)
     w, h = im.size; s = max(w, h)
